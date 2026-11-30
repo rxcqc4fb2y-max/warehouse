@@ -51,11 +51,17 @@ function saveUrl(){const v=$('url').value.trim();if(!RE.test(v)){$('uerr').hidde
 $('app').addEventListener('load',()=>{if(!$('app').src)return;loaded=true;clearTimeout(slowT);show('');});
 window.addEventListener('online',()=>{if(!loaded)start();});
 window.addEventListener('offline',()=>{if(!loaded)show('off');});
+// فحص: افتح الرابط مع ?debug=1 لترى الرسائل الواصلة من النظام في مربع صغير أسفل الشاشة.
+const DBG=new URLSearchParams(location.search).has('debug');let dbgBox=null;
+function dbg(t){if(!DBG)return;if(!dbgBox){dbgBox=document.createElement('pre');dbgBox.style.cssText='position:fixed;z-index:9;left:0;right:0;bottom:0;max-height:35%;overflow:auto;margin:0;padding:6px;background:#000c;color:#0f0;font:11px monospace;direction:ltr;text-align:left;white-space:pre-wrap';document.body.appendChild(dbgBox);}dbgBox.textContent+=new Date().toLocaleTimeString()+' '+t+'\n';}
+dbg('wrapper origin: '+location.origin+' | standalone: '+(matchMedia('(display-mode: standalone)').matches||!!navigator.standalone));
 // تخزين «تذكّر الجهاز» للنظام المفتوح داخل التطبيق (يقبل الرسائل من صفحات Apps Script فقط).
 window.addEventListener('message',e=>{
- if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin))return;
- const d=e.data;if(!d||d.ew!==1)return;
- if(d.t==='get'){const v={};KEYS.forEach(k=>{try{const x=localStorage.getItem(K+k);if(x!==null)v[k]=x;}catch(err){}});e.source.postMessage({ew:1,t:'val',v},e.origin);}
+ const d=e.data;if(d&&d.ew===1)dbg('msg '+d.t+' from '+e.origin);
+ if(!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin))return;
+ if(!d||d.ew!==1)return;
+ if(d.t==='get'){const v={};KEYS.forEach(k=>{try{const x=localStorage.getItem(K+k);if(x!==null)v[k]=x;}catch(err){}});
+  try{e.source.postMessage({ew:1,t:'val',v},e.origin);dbg('replied, keys: '+Object.keys(v).join(','));}catch(err){dbg('reply failed: '+err);}}
  else if(d.t==='set'&&KEYS.includes(d.k)){try{if(d.v==null)localStorage.removeItem(K+d.k);else localStorage.setItem(K+d.k,String(d.v).slice(0,20000));}catch(err){}}
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
