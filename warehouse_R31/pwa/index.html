@@ -24,6 +24,9 @@ html,body{margin:0;height:100%;background:#0D3B32;font-family:'Segoe UI',Tahoma,
 .screen input{font:inherit;font-size:15px;width:min(520px,100%);min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid #8FB0A3;direction:ltr;text-align:left;box-sizing:border-box}
 .err{color:#FFB4AB}
 .slow{font-size:13px;color:#A9C7BB}
+#pushBtn{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 8px);left:8px;display:flex;align-items:center;gap:8px;font:inherit;font-weight:700;font-size:14px;min-height:40px;padding:6px 8px 6px 14px;border:0;border-radius:999px;background:#B9791A;color:#2B2112;box-shadow:0 4px 14px #0005;cursor:pointer}
+#pushBtn[hidden]{display:none}
+#pushBtn i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#0003;font-size:13px}
 </style>
 <script src="config.js"></script>
 </head>
@@ -32,8 +35,9 @@ html,body{margin:0;height:100%;background:#0D3B32;font-family:'Segoe UI',Tahoma,
 <div id="off" class="screen" hidden><img src="icons/icon-192.png" alt=""><h1>لا يوجد اتصال بالإنترنت</h1><p>النظام يحتاج الإنترنت ليعمل. سيُعاد التحميل تلقائياً عند عودة الاتصال.</p><button type="button" onclick="start()">إعادة المحاولة</button></div>
 <div id="setup" class="screen" hidden><img src="icons/icon-192.png" alt=""><h1>إعداد التطبيق</h1><p>الصق رابط تطبيق الويب من Apps Script (ينتهي بـ <b>/exec</b>). يُطلب مرة واحدة فقط على هذا الجهاز.</p><input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"><p id="uerr" class="err" hidden>الرابط غير صحيح: يجب أن يبدأ بـ https://script.google.com وينتهي بـ /exec</p><button type="button" onclick="saveUrl()">حفظ وفتح النظام</button></div>
 <iframe id="app" title="Experience Warehouse" allow="clipboard-write" hidden></iframe>
+<button type="button" id="pushBtn" hidden onclick="enablePush()">🔔 تفعيل الإشعارات <i role="button" aria-label="لاحقاً" onclick="pushLater(event)">✕</i></button>
 <script>
-const K='ewapp_',KEYS=['token','emp','pend','rem'];
+const K='ewapp_',KEYS=['token','emp','pend','rem','dept'];
 const RE=/^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/;
 const $=id=>document.getElementById(id);
 function execUrl(){const c=String(window.EW_EXEC_URL||'').trim();if(RE.test(c))return c;let s='';try{s=localStorage.getItem(K+'url')||'';}catch(e){}return RE.test(s)?s:'';}
@@ -62,11 +66,31 @@ window.addEventListener('message',e=>{
  if(!d||d.ew!==1)return;
  if(d.t==='get'){const v={};KEYS.forEach(k=>{try{const x=localStorage.getItem(K+k);if(x!==null)v[k]=x;}catch(err){}});
   try{e.source.postMessage({ew:1,t:'val',v},e.origin);dbg('replied, keys: '+Object.keys(v).join(','));}catch(err){dbg('reply failed: '+err);}}
- else if(d.t==='set'&&KEYS.includes(d.k)){try{if(d.v==null)localStorage.removeItem(K+d.k);else localStorage.setItem(K+d.k,String(d.v).slice(0,20000));}catch(err){}}
+ else if(d.t==='set'&&KEYS.includes(d.k)){try{if(d.v==null)localStorage.removeItem(K+d.k);else localStorage.setItem(K+d.k,String(d.v).slice(0,20000));}catch(err){}if(d.k==='dept')applyDept();}
 });
+// ----- إشعارات التطبيق (OneSignal) -----
+const OS_ID=String(window.EW_ONESIGNAL_APP_ID||'').trim();let OSR=null;
+function pushSupported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+function applyDept(){if(!OSR)return;let v=null;try{v=localStorage.getItem(K+'dept');}catch(e){}
+ try{if(v)OSR.User.addTag('dept',v);else OSR.User.removeTag('dept');dbg('tag dept='+v);}catch(e){dbg('tag error: '+e);}}
+function pushUi(){const b=$('pushBtn');let off=0;try{off=Number(localStorage.getItem(K+'pushoff')||0);}catch(e){}
+ b.hidden=!(OSR&&pushSupported()&&Notification.permission==='default'&&Date.now()-off>3*864e5);}
+async function enablePush(){if(!OSR)return;try{await OSR.Notifications.requestPermission();}catch(e){dbg('permission error: '+e);}applyDept();pushUi();}
+function pushLater(ev){ev.stopPropagation();try{localStorage.setItem(K+'pushoff',String(Date.now()));}catch(e){}pushUi();}
+if(OS_ID&&pushSupported()){
+ window.OneSignalDeferred=window.OneSignalDeferred||[];
+ const s=document.createElement('script');s.src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';s.defer=true;document.head.appendChild(s);
+ const base=location.pathname.replace(/[^\/]*$/,'');
+ OneSignalDeferred.push(async function(OneSignal){
+  try{
+   await OneSignal.init({appId:OS_ID,serviceWorkerPath:base.slice(1)+'onesignal/OneSignalSDKWorker.js',serviceWorkerParam:{scope:base+'onesignal/'},notifyButton:{enable:false}});
+   OSR=OneSignal;dbg('OneSignal ready, permission='+Notification.permission);applyDept();pushUi();
+   OneSignal.Notifications.addEventListener('permissionChange',()=>{applyDept();pushUi();});
+  }catch(e){dbg('OneSignal init failed: '+e);}
+ });
+}else dbg('push: '+(OS_ID?'not supported here (on iPhone: open from the home-screen icon)':'no OneSignal App ID in config.js'));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 start();
 </script>
- window.EW_ONESIGNAL_APP_ID = '8eab6da0-6a70-4b7c-aaa9-eb8a8cca3b07';
 </body>
 </html>
