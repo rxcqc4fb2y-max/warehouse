@@ -1,0 +1,114 @@
+<style>
+#ewxNet{position:sticky;top:0;z-index:80;margin:0;padding:9px 14px;background:#7A1C16;color:#fff;text-align:center;font-size:14px;font-weight:600;line-height:1.6}
+#ewxPend .row{margin-top:8px}
+#ewxPend button{width:auto;min-width:0;margin:0 0 0 8px}
+#auth .ewxrem{border-bottom:0;margin:10px 0 2px}
+</style>
+<script>
+// ===== تحسينات R31: تذكّر الجهاز، والتعامل الآمن مع انقطاع الإنترنت =====
+const EWX_ORIGIN=String(window.EW_APP_ORIGIN||'');
+let EWX_BR=false,EWX_ST={},EWX_PEND=null,EWX_PDONE=null;
+// أخطاء لا نعرف معها إن وصلت العملية للخادم أم لا (انقطاع، مهلة، خطأ خادم عام)
+const EWX_NET_RE=/NetworkError|HTTP 0|Failed to fetch|Load failed|network|timed? ?out|timeout|Exceeded maximum execution|Service unavailable|ServiceUnavailable|\b50[234]\b|server error|خطأ في الخادم|تعذّر الاتصال/i;
+const EWX_LABEL={submitOrder:'إرسال الطلب',recordConsumption:'تسجيل الاستهلاك',issue:'صرف الطلب',closeTransfers:'إغلاق التحويلات',closeOrder:'إغلاق أو إلغاء الطلب',submitCount:'اعتماد الجرد',reverseMovement:'عكس الحركة',closeSap:'إغلاق SAP',reopenSap:'إعادة فتح إغلاق SAP',recordSale:'تسجيل المبيعات',closeSalesDay:'إرسال مبيعات اليوم',closeConsumptionDay:'إرسال الاستهلاك',saveTemplate:'حفظ القالب',deleteTemplate:'حذف القالب',autoMinMax:'حساب الحدود التلقائية'};
+const EWX_TTL=40*3600e3; // الخادم يحفظ معرّف العملية يومين؛ بعد هذه المدة لا تُعاد المحاولة تلقائياً
+
+// ----- التخزين على الجهاز: داخل التطبيق المثبّت يُحفظ في صفحة التطبيق نفسها، وإلا في المتصفح -----
+function ewxGet(k){if(EWX_BR)return EWX_ST[k]==null?null:String(EWX_ST[k]);try{return localStorage.getItem('ew_'+k);}catch(e){return null;}}
+function ewxSet(k,v){
+ if(EWX_BR){if(v==null)delete EWX_ST[k];else EWX_ST[k]=String(v);try{window.top.postMessage({ew:1,t:'set',k:k,v:v==null?null:String(v)},EWX_ORIGIN);}catch(e){}return;}
+ try{if(v==null)localStorage.removeItem('ew_'+k);else localStorage.setItem('ew_'+k,String(v));}catch(e){}}
+function ewxBridge(cb){let done=false;const fin=()=>{if(!done){done=true;cb();}};
+ if(!EWX_ORIGIN||window.top===window.self){fin();return;}
+ window.addEventListener('message',e=>{if(e.origin!==EWX_ORIGIN||!e.data||e.data.ew!==1||e.data.t!=='val')return;EWX_BR=true;EWX_ST=Object.assign({},e.data.v||{});fin();});
+ try{window.top.postMessage({ew:1,t:'get'},EWX_ORIGIN);}catch(e){}
+ setTimeout(fin,900);}
+
+// ----- 1) تذكّر الجهاز -----
+function ewxAuthUi(){const btn=document.querySelector('#auth .authbox button');if(!btn||$('ewxRem'))return;
+ const l=document.createElement('label');l.className='chk ewxrem';l.innerHTML='<input type="checkbox" id="ewxRem"> تذكّر هذا الجهاز (لا يُطلب الرمز في كل مرة)';
+ btn.insertAdjacentElement('beforebegin',l);const r=ewxGet('rem');$('ewxRem').checked=r===null?EWX_BR:r==='1';}
+function ewxEnter(x){
+ USER=x;verCheck(x.ver);NAMES=x.names||NAMES;USECART={};SALECART={};COUNT={};QI={};FRESH.clear();OF={tab:'open',q:''};POLL.lastAct=Date.now();
+ $('auth').classList.add('hide');$('app').classList.remove('hide');
+ const e=ewxGet('emp');if(e&&!$('emp').value)$('emp').value=e;
+ render();ewxPendShow();}
+function signIn(){audioCtx();TOKEN=$('token').value.trim();const rem=!!($('ewxRem')&&$('ewxRem').checked);
+ call('login',[TOKEN],x=>{ewxSet('rem',rem?'1':'0');ewxSet('token',rem?TOKEN:null);$('token').value='';ewxEnter(x);});}
+function ewxAuto(){const tk=ewxGet('token');if(!tk)return;msg('جارٍ الدخول تلقائياً...');
+ google.script.run.withSuccessHandler(x=>{TOKEN=tk;msg('');ewxEnter(x);const e=emp();if(e)toast('مرحباً '+e+' — إن لم تكن أنت فاكتب اسمك في خانة «اسم الموظف»',false,7000);})
+ .withFailureHandler(er=>{const m=(er&&er.message)||String(er);
+  if(/رمز الدخول غير صحيح/.test(m)){ewxSet('token',null);msg('تغيّر رمز الدخول لهذا الجهاز؛ أدخل الرمز الجديد.',true);}
+  else msg('تعذّر الدخول التلقائي: '+m+' — اضغط «دخول» بعد إدخال الرمز، أو أعد تحميل الصفحة.',true);}).login(tk);}
+// الخروج ينسى الجهاز (الرمز واسم الموظف)، فيُطلب الرمز في المرة القادمة.
+const EWX_oldLogout=window.logout;
+window.logout=function(){
+ if(EWX_PEND&&!confirm('توجد عملية لم يتأكد نجاحها. الخروج يلغي متابعتها. متابعة؟'))return;
+ ewxSet('token',null);ewxSet('emp',null);ewxPendClear();EWX_oldLogout();ewxAuthUi();};
+
+// ----- 5) انقطاع الإنترنت -----
+function ewxNet(){let b=$('ewxNet');if(navigator.onLine){if(b)b.remove();return;}
+ if(!b){b=document.createElement('p');b.id='ewxNet';b.setAttribute('role','status');document.body.insertBefore(b,document.body.firstChild);}
+ b.textContent='لا يوجد اتصال بالإنترنت — المعروض قد لا يكون محدَّثاً، ولن تُرسل أي عملية حتى يعود الاتصال.';}
+window.addEventListener('offline',ewxNet);
+window.addEventListener('online',()=>{ewxNet();if(USER){toast('عاد الاتصال بالإنترنت',false,3000);try{pollTick(true);}catch(e){}}});
+function ewxOpId(){const a=new Uint8Array(12);crypto.getRandomValues(a);return 'op'+Date.now().toString(36)+Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');}
+function ewxUnwrap(x){return x&&typeof x==='object'&&'rp' in x?x.r:x;}
+function ewxPendSave(){ewxSet('pend',EWX_PEND?JSON.stringify(EWX_PEND):null);}
+function ewxPendClear(){EWX_PEND=null;EWX_PDONE=null;ewxPendSave();ewxPendShow();}
+function ewxPendShow(){let b=$('ewxPend');const p=EWX_PEND;
+ if(!p||!USER){if(b)b.remove();return;}
+ if(!b){b=document.createElement('div');b.id='ewxPend';b.className='verbar bad';b.setAttribute('role','alert');const c=$('content');c.insertBefore(b,c.firstChild);}
+ const old=Date.now()-p.at>EWX_TTL,other=p.role!==USER.role,t=new Date(p.at).toLocaleString('ar',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'});
+ let h='<b>انقطع الاتصال أثناء «'+esc(p.label)+'»</b> ('+esc(t)+'). لا نعرف إن كانت العملية سُجّلت.';
+ if(other)h+='<div>هذه العملية من حساب قسم آخر على هذا الجهاز؛ تحقّق منها يدوياً ثم اضغط «تجاهل».</div>';
+ else if(old)h+='<div>مرّ وقت طويل عليها، فلا يمكن التحقق الآمن. راجع الطلبات أو الحركات ثم اضغط «تجاهل».</div>';
+ else h+='<div>اضغط «إعادة المحاولة بأمان»: إن كانت سُجّلت من قبل فلن تتكرر.</div>';
+ if(p.err)h+='<div class="err">'+esc(p.err)+'</div>';
+ h+='<div class="row">'+(other||old?'':'<button type="button" id="ewxRetry">إعادة المحاولة بأمان</button>')+'<button type="button" class="gray" id="ewxDrop">تجاهل</button></div>';
+ b.innerHTML=h;if($('ewxRetry'))$('ewxRetry').onclick=ewxRetry;$('ewxDrop').onclick=ewxDrop;}
+function ewxRetry(){const p=EWX_PEND;if(!p||!TOKEN)return;
+ if(!navigator.onLine)return toast('لا يوجد اتصال بالإنترنت بعد',true);
+ const b=$('ewxRetry');if(b){b.disabled=true;b.textContent='جارٍ التحقق...';}
+ const args=[p.actd?TOKEN+'|'+p.as:TOKEN].concat(p.rest);
+ google.script.run.withSuccessHandler(x=>{const d=EWX_PDONE,rp=!!(x&&x.rp);ewxPendClear();
+   toast('تم «'+p.label+'» بنجاح'+(rp?' — كانت قد سُجّلت قبل الانقطاع ولم تتكرر':''),false,8000);
+   if(d){try{d(ewxUnwrap(x));}catch(e){reload();}}else reload();})
+ .withFailureHandler(er=>{const m=(er&&er.message)||String(er);
+   if(EWX_NET_RE.test(m)||!navigator.onLine){p.err='ما زال الاتصال متقطعاً، حاول بعد لحظات.';ewxPendSave();ewxPendShow();return;}
+   ewxPendClear();msg('لم تُسجَّل العملية «'+p.label+'»: '+m,true);window.scrollTo(0,0);})
+ .runOp(p.op,p.name,args);}
+function ewxDrop(){if(!confirm('تجاهل هذه العملية؟ تحقّق أولاً من الطلبات أو الحركات أنها لم تُسجَّل قبل أن تعيدها، حتى لا تتكرر.'))return;
+ ewxPendClear();if(USER)reload('تم التجاهل — راجع البيانات قبل إعادة العملية.');}
+
+// استبدال call: العمليات التي تغيّر البيانات تُرسل عبر runOp بمعرّف فريد، وتُمنع إن لم يوجد اتصال أو بقيت عملية غير مؤكدة.
+function call(name,args,done){
+ if(AS&&ACTAS.includes(name)&&args[0]===TOKEN)args=[TOKEN+'|'+AS].concat(args.slice(1));
+ const lock=MUTATING.includes(name);
+ if(lock&&!emp()){const e=$('emp');msg('اكتب اسمك في خانة «اسم الموظف» أولاً — لا تُنفَّذ أي عملية بدونه.',true);e.style.borderColor='#b42318';return;}
+ if(lock&&EWX_PEND){msg('توجد عملية لم يتأكد نجاحها في أعلى الصفحة: أعد المحاولة أو تجاهلها أولاً.',true);window.scrollTo(0,0);return;}
+ if(lock&&!navigator.onLine)return msg('لا يوجد اتصال بالإنترنت — لم تُرسل العملية. أعد المحاولة عند عودة الاتصال.',true);
+ const btn=(LASTBTN&&LASTBTN.isConnected)?LASTBTN:null;
+ if(btn&&btn.disabled)return;
+ if(lock){if(BUSY)return msg('عملية سابقة قيد التنفيذ، انتظر لحظة.',true);BUSY=true;}
+ let old='';if(btn){old=btn.textContent;btn.disabled=true;btn.textContent='جارٍ التنفيذ... لا تضغط مرة أخرى';}
+ const restore=()=>{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=old;}};
+ msg('جارٍ التنفيذ...');
+ const t0=performance.now(),op=lock?ewxOpId():'';
+ const run=google.script.run
+  .withSuccessHandler(x=>{tick(name,performance.now()-t0);restore();if(lock)BUSY=false;msg('');done(lock?ewxUnwrap(x):x);})
+  .withFailureHandler(e=>{restore();if(lock)BUSY=false;const m=(e&&e.message)||String(e);
+   if(lock&&(EWX_NET_RE.test(m)||!navigator.onLine)){
+    EWX_PEND={op,name,label:EWX_LABEL[name]||name,rest:args.slice(1),actd:args[0]!==TOKEN,as:AS,role:USER?USER.role:'',at:Date.now()};
+    EWX_PDONE=done;ewxPendSave();ewxPendShow();
+    msg('انقطع الاتصال — لم نتأكد من تسجيل العملية. استخدم «إعادة المحاولة بأمان» في أعلى الصفحة.',true);window.scrollTo(0,0);return;}
+   msg(m,true);});
+ if(lock)run.runOp(op,name,args);else run[name](...args);
+}
+
+// ----- التشغيل -----
+$('emp').addEventListener('input',()=>{ewxSet('emp',emp()||null);});
+document.addEventListener('pointerdown',()=>{try{audioCtx();}catch(e){}},{once:true,capture:true});
+ewxBridge(()=>{try{EWX_PEND=JSON.parse(ewxGet('pend')||'null');}catch(e){EWX_PEND=null;}
+ ewxAuthUi();ewxNet();ewxAuto();});
+</script>
