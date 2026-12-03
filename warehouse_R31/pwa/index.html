@@ -3,38 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Experience Warehouse</title>
+<title>خبرة العميد</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0D3B32">
+<meta name="theme-color" content="#9E1B32">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="المستودع">
+<meta name="apple-mobile-web-app-title" content="خبرة العميد">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
-html,body{margin:0;height:100%;background:#0D3B32;font-family:'Segoe UI',Tahoma,'Noto Sans Arabic',Arial,sans-serif;color:#15221E}
-#app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#F1F4F2}
-.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#0D3B32;color:#DCEBE5}
+html,body{margin:0;height:100%;background:#9E1B32;font-family:Rubik,'Noto Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;color:#9E1B32}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#F2EEEB}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#9E1B32;color:#F6F2EA}
 .screen[hidden]{display:none}
 .screen img{width:84px;height:84px;border-radius:20px}
 .screen h1{margin:0;font-size:22px;color:#fff}
 .screen p{margin:0;max-width:440px;line-height:1.7;font-size:15px}
-.screen button{font:inherit;font-weight:700;font-size:16px;min-height:48px;padding:10px 26px;border:0;border-radius:12px;background:#B9791A;color:#2B2112;cursor:pointer}
-.screen input{font:inherit;font-size:15px;width:min(520px,100%);min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid #8FB0A3;direction:ltr;text-align:left;box-sizing:border-box}
+.screen button{font:inherit;font-weight:700;font-size:16px;min-height:48px;padding:10px 26px;border:0;border-radius:12px;background:#F2EEEB;color:#9E1B32;cursor:pointer}
+.screen input{font:inherit;font-size:15px;width:min(520px,100%);min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid #F0D9DE;direction:ltr;text-align:left;box-sizing:border-box}
 .err{color:#FFB4AB}
-.slow{font-size:13px;color:#A9C7BB}
-#pushBtn{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 8px);left:8px;display:flex;align-items:center;gap:8px;font:inherit;font-weight:700;font-size:14px;min-height:40px;padding:6px 8px 6px 14px;border:0;border-radius:999px;background:#B9791A;color:#2B2112;box-shadow:0 4px 14px #0005;cursor:pointer}
+.slow{font-size:13px;color:#F0D9DE}
+#pushBtn{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 8px);left:8px;display:flex;align-items:center;gap:8px;font:inherit;font-weight:700;font-size:14px;min-height:40px;padding:6px 8px 6px 14px;border:0;border-radius:999px;background:#F2EEEB;color:#9E1B32;box-shadow:0 4px 14px #0005;cursor:pointer}
 #pushBtn[hidden]{display:none}
 #pushBtn i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#0003;font-size:13px}
 </style>
 <script src="config.js"></script>
 </head>
 <body>
-<div id="splash" class="screen"><img src="icons/icon-192.png" alt=""><h1>Experience Warehouse</h1><p>جارٍ التحميل...</p><p id="slow" class="slow" hidden>التحميل يأخذ وقتاً أطول من المعتاد. تأكد من الاتصال بالإنترنت.</p></div>
+<div id="splash" class="screen"><img src="icons/icon-192.png" alt=""><h1>خبرة العميد</h1><p>جارٍ التحميل...</p><p id="slow" class="slow" hidden>التحميل يأخذ وقتاً أطول من المعتاد. تأكد من الاتصال بالإنترنت.</p></div>
 <div id="off" class="screen" hidden><img src="icons/icon-192.png" alt=""><h1>لا يوجد اتصال بالإنترنت</h1><p>النظام يحتاج الإنترنت ليعمل. سيُعاد التحميل تلقائياً عند عودة الاتصال.</p><button type="button" onclick="start()">إعادة المحاولة</button></div>
 <div id="setup" class="screen" hidden><img src="icons/icon-192.png" alt=""><h1>إعداد التطبيق</h1><p>الصق رابط تطبيق الويب من Apps Script (ينتهي بـ <b>/exec</b>). يُطلب مرة واحدة فقط على هذا الجهاز.</p><input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"><p id="uerr" class="err" hidden>الرابط غير صحيح: يجب أن يبدأ بـ https://script.google.com وينتهي بـ /exec</p><button type="button" onclick="saveUrl()">حفظ وفتح النظام</button></div>
-<iframe id="app" title="Experience Warehouse" allow="clipboard-write" hidden></iframe>
+<iframe id="app" title="خبرة العميد" allow="clipboard-write" hidden></iframe>
 <button type="button" id="pushBtn" hidden onclick="enablePush()">🔔 تفعيل الإشعارات <i role="button" aria-label="لاحقاً" onclick="pushLater(event)">✕</i></button>
 <script>
 const K='ewapp_',KEYS=['token','emp','pend','rem','dept'];

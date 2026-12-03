@@ -1,6 +1,6 @@
 // يحفظ صفحة التطبيق وأيقوناته فقط، ليفتح التطبيق ويعرض رسالة واضحة حتى بدون إنترنت.
 // لا يلمس طلبات Google ولا بيانات النظام.
-const V = 'ew-shell-v1';
+const V = 'ew-shell-v2';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

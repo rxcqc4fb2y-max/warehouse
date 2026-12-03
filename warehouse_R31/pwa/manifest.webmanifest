@@ -1,13 +1,13 @@
 {
-  "name": "Experience Warehouse — نظام المستودع",
-  "short_name": "المستودع",
-  "description": "نظام طلبات ومخزون المستودع",
+  "name": "خبرة العميد — نظام المستودع",
+  "short_name": "خبرة العميد",
+  "description": "نظام طلبات ومخزون خبرة العميد",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0D3B32",
-  "theme_color": "#0D3B32",
+  "background_color": "#9E1B32",
+  "theme_color": "#9E1B32",
   "lang": "ar",
   "dir": "rtl",
   "icons": [
