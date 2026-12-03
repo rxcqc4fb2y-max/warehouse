@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>خبرة العميد</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#9E1B32">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="خبرة العميد">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+html,body{margin:0;height:100%;background:#9E1B32;font-family:Rubik,'Noto Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;color:#9E1B32}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#F2EEEB}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#9E1B32;color:#F6F2EA}
+.screen[hidden]{display:none}
+.screen img{width:84px;height:84px;border-radius:20px}
+.screen h1{margin:0;font-size:22px;color:#fff}
+.screen p{margin:0;max-width:440px;line-height:1.7;font-size:15px}
+.screen button{font:inherit;font-weight:700;font-size:16px;min-height:48px;padding:10px 26px;border:0;border-radius:12px;background:#F2EEEB;color:#9E1B32;cursor:pointer}
+.screen input{font:inherit;font-size:15px;width:min(520px,100%);min-height:48px;padding:10px 12px;border-radius:10px;border:1px solid #F0D9DE;direction:ltr;text-align:left;box-sizing:border-box}
+.err{color:#FFB4AB}
+.slow{font-size:13px;color:#F0D9DE}
+#pushBtn{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 8px);left:8px;display:flex;align-items:center;gap:8px;font:inherit;font-weight:700;font-size:14px;min-height:40px;padding:6px 8px 6px 14px;border:0;border-radius:999px;background:#F2EEEB;color:#9E1B32;box-shadow:0 4px 14px #0005;cursor:pointer}
+#pushBtn[hidden]{display:none}
+#pushBtn i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#0003;font-size:13px}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<div id="splash" class="screen"><img src="icons/icon-192.png" alt=""><h1>خبرة العميد</h1><p>جارٍ التحميل...</p><p id="slow" class="slow" hidden>التحميل يأخذ وقتاً أطول من المعتاد. تأكد من الاتصال بالإنترنت.</p></div>
+<div id="off" class="screen" hidden><img src="icons/icon-192.png" alt=""><h1>لا يوجد اتصال بالإنترنت</h1><p>النظام يحتاج الإنترنت ليعمل. سيُعاد التحميل تلقائياً عند عودة الاتصال.</p><button type="button" onclick="start()">إعادة المحاولة</button></div>
+<div id="setup" class="screen" hidden><img src="icons/icon-192.png" alt=""><h1>إعداد التطبيق</h1><p>الصق رابط تطبيق الويب من Apps Script (ينتهي بـ <b>/exec</b>). يُطلب مرة واحدة فقط على هذا الجهاز.</p><input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"><p id="uerr" class="err" hidden>الرابط غير صحيح: يجب أن يبدأ بـ https://script.google.com وينتهي بـ /exec</p><button type="button" onclick="saveUrl()">حفظ وفتح النظام</button></div>
+<iframe id="app" title="خبرة العميد" allow="clipboard-write" hidden></iframe>
+<button type="button" id="pushBtn" hidden onclick="enablePush()">🔔 تفعيل الإشعارات <i role="button" aria-label="لاحقاً" onclick="pushLater(event)">✕</i></button>
+<script>
+const K='ewapp_',KEYS=['token','emp','pend','rem','dept'];
+const RE=/^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/;
+const $=id=>document.getElementById(id);
+function execUrl(){const c=String(window.EW_EXEC_URL||'').trim();if(RE.test(c))return c;let s='';try{s=localStorage.getItem(K+'url')||'';}catch(e){}return RE.test(s)?s:'';}
+let loaded=false,slowT=0;
+function show(id){['splash','off','setup'].forEach(x=>$(x).hidden=x!==id);}
+function start(){
+ const u=execUrl();
+ if(!u||new URLSearchParams(location.search).has('setup')){show('setup');$('url').value=u;return;}
+ if(!navigator.onLine){show('off');return;}
+ show('splash');$('slow').hidden=true;clearTimeout(slowT);slowT=setTimeout(()=>{$('slow').hidden=false;},20000);
+ const f=$('app');f.hidden=false;loaded=false;f.src=u;
+}
+function saveUrl(){const v=$('url').value.trim();if(!RE.test(v)){$('uerr').hidden=false;return;}
+ try{localStorage.setItem(K+'url',v);}catch(e){}if(location.search)history.replaceState(null,'',location.pathname);$('uerr').hidden=true;start();}
+$('app').addEventListener('load',()=>{if(!$('app').src)return;loaded=true;clearTimeout(slowT);show('');});
+window.addEventListener('online',()=>{if(!loaded)start();});
+window.addEventListener('offline',()=>{if(!loaded)show('off');});
+// فحص: افتح الرابط مع ?debug=1 لترى الرسائل الواصلة من النظام في مربع صغير أسفل الشاشة.
+const DBG=new URLSearchParams(location.search).has('debug');let dbgBox=null;
+function dbg(t){if(!DBG)return;if(!dbgBox){dbgBox=document.createElement('pre');dbgBox.style.cssText='position:fixed;z-index:9;left:0;right:0;bottom:0;max-height:35%;overflow:auto;margin:0;padding:6px;background:#000c;color:#0f0;font:11px monospace;direction:ltr;text-align:left;white-space:pre-wrap';document.body.appendChild(dbgBox);}dbgBox.textContent+=new Date().toLocaleTimeString()+' '+t+'\n';}
+dbg('wrapper origin: '+location.origin+' | standalone: '+(matchMedia('(display-mode: standalone)').matches||!!navigator.standalone));
+// تخزين «تذكّر الجهاز» للنظام المفتوح داخل التطبيق (يقبل الرسائل من صفحات Apps Script فقط).
+window.addEventListener('message',e=>{
+ const d=e.data;if(d&&d.ew===1)dbg('msg '+d.t+' from '+e.origin);
+ if(!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin))return;
+ if(!d||d.ew!==1)return;
+ if(d.t==='get'){const v={};KEYS.forEach(k=>{try{const x=localStorage.getItem(K+k);if(x!==null)v[k]=x;}catch(err){}});
+  try{e.source.postMessage({ew:1,t:'val',v},e.origin);dbg('replied, keys: '+Object.keys(v).join(','));}catch(err){dbg('reply failed: '+err);}}
+ else if(d.t==='set'&&KEYS.includes(d.k)){try{if(d.v==null)localStorage.removeItem(K+d.k);else localStorage.setItem(K+d.k,String(d.v).slice(0,20000));}catch(err){}if(d.k==='dept')applyDept();}
+});
+// ----- إشعارات التطبيق (OneSignal) -----
+const OS_ID=String(window.EW_ONESIGNAL_APP_ID||'').trim();let OSR=null;
+function pushSupported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+function applyDept(){if(!OSR)return;let v=null;try{v=localStorage.getItem(K+'dept');}catch(e){}
+ try{if(v)OSR.User.addTag('dept',v);else OSR.User.removeTag('dept');dbg('tag dept='+v);}catch(e){dbg('tag error: '+e);}}
+function pushUi(){const b=$('pushBtn');let off=0;try{off=Number(localStorage.getItem(K+'pushoff')||0);}catch(e){}
+ b.hidden=!(OSR&&pushSupported()&&Notification.permission==='default'&&Date.now()-off>3*864e5);}
+async function enablePush(){if(!OSR)return;try{await OSR.Notifications.requestPermission();}catch(e){dbg('permission error: '+e);}applyDept();pushUi();}
+function pushLater(ev){ev.stopPropagation();try{localStorage.setItem(K+'pushoff',String(Date.now()));}catch(e){}pushUi();}
+if(OS_ID&&pushSupported()){
+ window.OneSignalDeferred=window.OneSignalDeferred||[];
+ const s=document.createElement('script');s.src='https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';s.defer=true;document.head.appendChild(s);
+ const base=location.pathname.replace(/[^\/]*$/,'');
+ OneSignalDeferred.push(async function(OneSignal){
+  try{
+   await OneSignal.init({appId:OS_ID,serviceWorkerPath:base.slice(1)+'onesignal/OneSignalSDKWorker.js',serviceWorkerParam:{scope:base+'onesignal/'},notifyButton:{enable:false}});
+   OSR=OneSignal;dbg('OneSignal ready, permission='+Notification.permission);applyDept();pushUi();
+   OneSignal.Notifications.addEventListener('permissionChange',()=>{applyDept();pushUi();});
+  }catch(e){dbg('OneSignal init failed: '+e);}
+ });
+}else dbg('push: '+(OS_ID?'not supported here (on iPhone: open from the home-screen icon)':'no OneSignal App ID in config.js'));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+start();
+</script>
+</body>
+</html>
